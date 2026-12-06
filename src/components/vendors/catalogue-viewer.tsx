@@ -14,7 +14,7 @@ export const clampPage = (n: number, total: number) =>
   Number.isFinite(n) ? Math.min(total, Math.max(1, Math.trunc(n))) : 1;
 
 /** Space the page image may not use: site header, title bar, toolbar and margins. */
-const CHROME_PX = 250;
+const CHROME_PX = 290;
 const SWIPE_PX = 50;
 
 /**
@@ -43,13 +43,22 @@ export function CatalogueViewer({
 
   const go = React.useCallback((n: number) => setPage(clampPage(n, total)), [total]);
 
+  // The page may be prerendered without the query string: take ?page=N from the address bar on mount.
+  const [synced, setSynced] = React.useState(false);
+  React.useEffect(() => {
+    const p = new URL(window.location.href).searchParams.get('page');
+    if (p !== null) setPage(clampPage(Number(p), total));
+    setSynced(true);
+  }, [total]);
+
   // Keep ?page=N in sync without adding history entries (and fix an out-of-range deep link).
   React.useEffect(() => {
+    if (!synced) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get('page') === String(page)) return;
     url.searchParams.set('page', String(page));
     window.history.replaceState(window.history.state, '', url);
-  }, [page]);
+  }, [page, synced]);
 
   // New page: show the skeleton (painted underneath the image) until it has loaded (a cached image may already be complete).
   React.useEffect(() => {
