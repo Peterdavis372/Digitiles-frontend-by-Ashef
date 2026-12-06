@@ -121,7 +121,7 @@ test.describe('Probity vendor profile and catalogue', () => {
     page,
   }) => {
     await page.goto('/en');
-    const section = main(page).locator('#probity-featured');
+    const section = main(page).locator('section[aria-labelledby="probity-featured-title"]');
     await expect(section.getByRole('heading', { name: 'Featured from Probity' })).toBeVisible();
     await expect(section.getByTestId('product-card')).toHaveCount(8);
     await section.getByRole('link', { name: /View all/ }).click();

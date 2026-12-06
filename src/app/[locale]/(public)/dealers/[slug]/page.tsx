@@ -114,7 +114,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ locale
         ]}
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <p className="text-base leading-relaxed">{tx(p.about, l)}</p>
           {catalogue.length > 0 && (
             <Section title={t('probity.products')} className="mt-0" id="products">
