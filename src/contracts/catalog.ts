@@ -48,7 +48,8 @@ export const Variant = z.object({
   vatRateBps: z.number().int(),
   piecesPerBox: z.number().int().positive(),
   coveragePerBoxSqft: z.number().positive(),
-  weightPerBoxKg: z.number().positive(),
+  /** 0 = not stated by the seller (catalogue listings). */
+  weightPerBoxKg: z.number().nonnegative(),
   unit: z.enum(['box', 'bag', 'piece', 'kg']),
   lots: z.array(Lot),
 });
@@ -76,6 +77,21 @@ export const ProductSpecs = z.object({
   antiSkid: z.boolean().default(false),
 });
 
+/** Real product photo (catalogue image). Products without one fall back to their swatch. */
+export const ProductImage = z.object({
+  src: z.string(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  thumb: z.string(),
+  thumbWidth: z.number().int().positive(),
+  thumbHeight: z.number().int().positive(),
+});
+export type ProductImage = z.infer<typeof ProductImage>;
+
+/** A seller's own catalogue grouping (series / finish), shown on the seller profile. */
+export const ProductCollection = z.object({ slug: z.string(), name: LocalizedText });
+export type ProductCollection = z.infer<typeof ProductCollection>;
+
 export const Product = z.object({
   id: z.string(),
   slug: z.string(),
@@ -95,6 +111,15 @@ export const Product = z.object({
   rating: z.number(),
   trending: z.number(),
   createdAt: IsoDate,
+  image: ProductImage.optional(),
+  collection: ProductCollection.optional(),
+  /** Seller's product code as printed in its catalogue. */
+  code: z.string().optional(),
+  /** Specs exactly as the seller's catalogue states them (label → value), shown on the detail page. */
+  catalogueSpecs: z.array(z.tuple([z.string(), z.string()])).optional(),
+  /** No price published: cards and the buy box show "price on request" and offer a quotation only. */
+  priceOnRequest: z.boolean().optional(),
+  featured: z.boolean().optional(),
 });
 export type Product = z.infer<typeof Product>;
 
@@ -115,8 +140,23 @@ export const ProductCard = z.object({
   sellerName: z.string(),
   swatch: Swatch,
   rating: z.number(),
+  image: ProductImage.optional(),
+  collection: ProductCollection.optional(),
+  /** One short spec line for catalogue cards, e.g. "600 x 1200 mm · Glossy". */
+  specLine: z.string().optional(),
+  code: z.string().optional(),
+  priceOnRequest: z.boolean().optional(),
 });
 export type ProductCard = z.infer<typeof ProductCard>;
+
+/** The fields a catalogue (price-on-request) card needs; what the seller profile listing ships to the client. */
+export type ProductCardLite = Pick<ProductCard, 'id' | 'slug' | 'name' | 'swatch' | 'brand'> & {
+  image?: ProductImage;
+  collection?: ProductCollection;
+  specLine?: string;
+  code?: string;
+  priceOnRequest: true;
+};
 
 export const Branch = z.object({ id: z.string(), name: z.string(), district: z.string(), area: z.string() });
 
@@ -141,6 +181,8 @@ export const Partner = z.object({
   contact: z.object({ phone: z.string(), email: z.string() }).nullable(),
   swatch: Swatch,
   joinedAt: IsoDate,
+  logo: z.string().optional(),
+  banner: z.string().optional(),
 });
 export type Partner = z.infer<typeof Partner>;
 
@@ -214,6 +256,8 @@ export const ProductQuery = z.object({
   sort: z.enum(['relevance', 'price_asc', 'price_desc', 'newest', 'trending']).optional(),
   page: z.number().int().optional(),
   pageSize: z.number().int().optional(),
+  partner: z.string().optional(),
+  featured: z.boolean().optional(),
 });
 export type ProductQuery = z.infer<typeof ProductQuery>;
 

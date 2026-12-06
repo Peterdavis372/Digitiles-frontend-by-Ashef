@@ -112,6 +112,8 @@ export function queryProducts(url: URL) {
   const inStock = url.searchParams.get('inStock') === 'true';
   const antiSkid = url.searchParams.get('antiSkid') === 'true';
   const sort = url.searchParams.get('sort') ?? 'relevance';
+  const partnerId = url.searchParams.get('partner');
+  const featured = url.searchParams.get('featured') === 'true';
 
   let items = db.products.filter(isPublic).map((p) => ({ p, s: q ? score(p, q) : 0 }));
   if (q) items = items.filter((x) => x.s > 0);
@@ -131,6 +133,9 @@ export function queryProducts(url: URL) {
       (!design || p.design === design) &&
       (!type || p.type === type) &&
       (!district || partner?.district === district || partner?.coverageDistricts.includes(district)) &&
+      (!partnerId || p.partnerId === partnerId) &&
+      (!featured || !!p.featured) &&
+      (!(priceMin || priceMax) || !p.priceOnRequest) &&
       (!priceMin || price >= priceMin) &&
       (!priceMax || price <= priceMax) &&
       (!verified || partner?.verification === 'approved') &&
@@ -139,16 +144,20 @@ export function queryProducts(url: URL) {
     );
   });
   const price = (p: Product) => p.variants[0].pricePerBox;
+  // Price-on-request listings have no price: they sort after priced ones in both price orders.
+  const unpriced = (a: Product, b: Product) => Number(!!a.priceOnRequest) - Number(!!b.priceOnRequest);
   items.sort((a, b) =>
-    sort === 'price_asc'
-      ? price(a.p) - price(b.p)
-      : sort === 'price_desc'
-        ? price(b.p) - price(a.p)
-        : sort === 'newest'
-          ? b.p.createdAt.localeCompare(a.p.createdAt)
-          : sort === 'trending'
-            ? b.p.trending - a.p.trending
-            : b.s - a.s || b.p.trending - a.p.trending,
+    (sort === 'price_asc' || sort === 'price_desc') && unpriced(a.p, b.p)
+      ? unpriced(a.p, b.p)
+      : sort === 'price_asc'
+        ? price(a.p) - price(b.p)
+        : sort === 'price_desc'
+          ? price(b.p) - price(a.p)
+          : sort === 'newest'
+            ? b.p.createdAt.localeCompare(a.p.createdAt)
+            : sort === 'trending'
+              ? b.p.trending - a.p.trending
+              : b.s - a.s || b.p.trending - a.p.trending,
   );
   return items.map((x) => x.p);
 }
@@ -186,7 +195,9 @@ export const catalogHandlers = [
         (p) =>
           isPublic(p) &&
           p.id !== product.id &&
-          (p.categoryId === product.categoryId || p.design === product.design),
+          (product.collection
+            ? p.partnerId === product.partnerId && p.collection?.slug === product.collection.slug
+            : p.categoryId === product.categoryId || p.design === product.design),
       )
       .slice(0, 4)
       .map(toCard);
@@ -195,6 +206,8 @@ export const catalogHandlers = [
       .filter(
         (p) =>
           isPublic(p) &&
+          !product.priceOnRequest &&
+          !p.priceOnRequest &&
           p.brandId === product.brandId &&
           p.variants[0].size === product.variants[0].size &&
           p.design === product.design,

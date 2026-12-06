@@ -39,6 +39,7 @@ import {
   posts,
 } from './fixtures/admin';
 import { rng, daysAgo } from './fixtures/time';
+import { withProbity } from './fixtures/probity';
 import { demoStore } from '@/lib/storage';
 
 type StoredNotification = (typeof notifications)[number];
@@ -150,8 +151,8 @@ export function createSeed(): DB {
       createdAt: o.createdAt,
       hash: `seed${o.id.replace(/\D/g, '')}a1b2c3d4`,
     }));
-  return {
-    version: 1,
+  return withProbity({
+    version: 1 as const,
     users: clone(users),
     categories: clone(categories),
     brands: clone(brands),
@@ -232,7 +233,7 @@ export function createSeed(): DB {
     demand: Object.fromEntries(clone(partners).map((p) => [p.id, buildDemand(p.id, prods)])),
     settings: { latencyMs: 250, failureRate: 0 },
     seq: 1000,
-  };
+  });
 }
 
 let db: DB | null = null;
@@ -245,7 +246,7 @@ export function getDb(): DB {
     try {
       const parsed = JSON.parse(raw) as DB;
       if (parsed.version === 1) {
-        db = parsed;
+        db = withProbity(parsed);
         return db;
       }
     } catch {

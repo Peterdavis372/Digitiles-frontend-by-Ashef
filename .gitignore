@@ -22,3 +22,4 @@ probity-source/
 probity-draft/
 probity-review.html
 *.tmp
+__pycache__/

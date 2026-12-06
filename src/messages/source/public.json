@@ -252,7 +252,13 @@
     "reviews": ["রিভিউ", "Reviews"],
     "noReviews": ["এখনো কোনো রিভিউ নেই।", "No reviews yet."],
     "related": ["সম্পর্কিত পণ্য", "Related products"],
-    "soldBy": ["বিক্রেতা:", "Sold by"]
+    "soldBy": ["বিক্রেতা:", "Sold by"],
+    "priceOnRequest": ["মূল্য অনুরোধে", "Price on request"],
+    "priceOnRequestBody": [
+      "এই বিক্রেতা মূল্য প্রকাশ করেননি — কোটেশন চেয়ে দাম জানুন।",
+      "This seller has not published a price — request a quotation to get one."
+    ],
+    "catalogueSpecs": ["ক্যাটালগ অনুযায়ী স্পেসিফিকেশন", "Specifications as stated in the catalogue"]
   },
   "compare": {
     "title": ["পণ্য তুলনা", "Compare products"],
@@ -746,5 +752,21 @@
         }
       }
     }
+  },
+  "probity": {
+    "all": ["সব", "All"],
+    "products": ["পণ্য", "Products"],
+    "featured": ["প্রোবিটির বাছাই করা পণ্য", "Featured from Probity"],
+    "featuredSub": ["প্রোবিটি সিরামিকের ক্যাটালগ থেকে", "From the Probity Ceramic catalogues"],
+    "search": ["খুঁজুন", "Search"],
+    "searchPlaceholder": ["নাম বা কোড দিয়ে খুঁজুন", "Search by name or code"],
+    "loadMore": ["আরও দেখুন", "Load more"],
+    "noMatch": ["কোনো পণ্য মেলেনি", "No products match"],
+    "noMatchBody": [
+      "অন্য নাম বা কোড লিখুন, অথবা ফিল্টার মুছে দিন।",
+      "Try another name or code, or clear the filters."
+    ],
+    "more": ["আরও", "More"],
+    "showing": ["{total}টির মধ্যে {shown}টি পণ্য দেখানো হচ্ছে", "Showing {shown} of {total} products"]
   }
 }

@@ -1134,7 +1134,10 @@
   "reviews": "Reviews",
   "noReviews": "No reviews yet.",
   "related": "Related products",
-  "soldBy": "Sold by"
+  "soldBy": "Sold by",
+  "priceOnRequest": "Price on request",
+  "priceOnRequestBody": "This seller has not published a price — request a quotation to get one.",
+  "catalogueSpecs": "Specifications as stated in the catalogue"
  },
  "compare": {
   "title": "Compare products",
@@ -1511,6 +1514,19 @@
     }
    }
   }
+ },
+ "probity": {
+  "all": "All",
+  "products": "Products",
+  "featured": "Featured from Probity",
+  "featuredSub": "From the Probity Ceramic catalogues",
+  "search": "Search",
+  "searchPlaceholder": "Search by name or code",
+  "loadMore": "Load more",
+  "noMatch": "No products match",
+  "noMatchBody": "Try another name or code, or clear the filters.",
+  "more": "More",
+  "showing": "Showing {shown} of {total} products"
  },
  "pro": {
   "directoryTitle": "Verified professionals",

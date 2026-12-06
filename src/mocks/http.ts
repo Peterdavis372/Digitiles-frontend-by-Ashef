@@ -163,6 +163,11 @@ export function toCard(p: Product): ProductCard {
     sellerName: partner.name,
     swatch: p.swatch,
     rating: p.rating,
+    image: p.image,
+    collection: p.collection,
+    code: p.code,
+    priceOnRequest: p.priceOnRequest,
+    specLine: p.priceOnRequest ? [v.size, v.finish].filter(Boolean).join(' · ') : undefined,
   };
 }
 

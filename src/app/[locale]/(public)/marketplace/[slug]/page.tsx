@@ -64,15 +64,17 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
     aggregateRating: reviews.items.length
       ? { '@type': 'AggregateRating', ratingValue: p.rating, reviewCount: reviews.items.length }
       : undefined,
-    offers: {
-      '@type': 'Offer',
-      priceCurrency: 'BDT',
-      price: (v.pricePerBox / 100).toFixed(2),
-      availability: v.lots.some((x) => x.boxes - x.reserved > 0)
-        ? 'https://schema.org/InStock'
-        : 'https://schema.org/OutOfStock',
-      seller: { '@type': 'Organization', name: d.partner.name },
-    },
+    offers: p.priceOnRequest
+      ? undefined
+      : {
+          '@type': 'Offer',
+          priceCurrency: 'BDT',
+          price: (v.pricePerBox / 100).toFixed(2),
+          availability: v.lots.some((x) => x.boxes - x.reserved > 0)
+            ? 'https://schema.org/InStock'
+            : 'https://schema.org/OutOfStock',
+          seller: { '@type': 'Organization', name: d.partner.name },
+        },
   };
   const s = p.specs;
   return (
@@ -92,18 +94,39 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
-            <div className="h-72 overflow-hidden rounded-card border border-border md:h-96">
-              <TileSwatch swatch={p.swatch} seed={p.id} label={tx(p.name, l)} tileSize={90} />
+          {p.image ? (
+            <div
+              className="overflow-hidden rounded-card border border-border"
+              style={{ backgroundColor: p.swatch.base }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- static WebP; no image optimizer on Workers */}
+              <img
+                src={p.image.src}
+                width={p.image.width}
+                height={p.image.height}
+                alt={tx(p.name, l)}
+                fetchPriority="high"
+                decoding="async"
+                className="mx-auto h-auto max-h-[70vh] w-auto max-w-full"
+              />
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-1">
-              {[30, 60, 140].map((z) => (
-                <div key={z} className="h-20 overflow-hidden rounded-ctl border border-border sm:h-[7.5rem]">
-                  <TileSwatch swatch={p.swatch} seed={`${p.id}-${z}`} tileSize={z} />
-                </div>
-              ))}
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
+              <div className="h-72 overflow-hidden rounded-card border border-border md:h-96">
+                <TileSwatch swatch={p.swatch} seed={p.id} label={tx(p.name, l)} tileSize={90} />
+              </div>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-1">
+                {[30, 60, 140].map((z) => (
+                  <div
+                    key={z}
+                    className="h-20 overflow-hidden rounded-ctl border border-border sm:h-[7.5rem]"
+                  >
+                    <TileSwatch swatch={p.swatch} seed={`${p.id}-${z}`} tileSize={z} />
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="neutral">{d.brand.name}</Badge>
             <Badge tone="neutral">{v.size}</Badge>
@@ -117,49 +140,57 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
             <Stars value={p.rating} count={reviews.items.length} />
           </div>
           <p className="text-base leading-relaxed">{tx(p.description, l)}</p>
-          <Section title={t('product.specs')} className="mt-0">
-            <KeyValue
-              rows={[
-                [t('product.spec.size'), v.size],
-                [t('product.spec.finish'), finishLabel(t, v.finish)],
-                [t('product.spec.piecesPerBox'), formatNumber(v.piecesPerBox, l)],
-                [t('product.spec.coverage'), `${formatNumber(v.coveragePerBoxSqft, l)} ${t('units.sqft')}`],
-                [t('product.spec.weight'), `${formatNumber(v.weightPerBoxKg, l)} kg`],
-                [t('product.spec.origin'), s.origin],
-                [t('product.spec.usage'), tx(s.usage, l)],
-                [t('product.spec.water'), s.waterAbsorption ?? '—'],
-                [t('product.spec.pei'), s.pei ?? '—'],
-                [t('product.spec.slip'), s.slipResistance ?? '—'],
-                [t('product.spec.thickness'), s.thicknessMm ? `${formatNumber(s.thicknessMm, l)} mm` : '—'],
-                [t('product.spec.sku'), v.sku],
-              ]}
-            />
-          </Section>
-          <Section title={t('product.lotsTitle')} subtitle={t('product.lotsSub')}>
-            <div className="overflow-x-auto rounded-card border border-border">
-              <table className="w-full text-left text-base">
-                <caption className="sr-only">{t('product.lotsTitle')}</caption>
-                <thead className="bg-fill-warm/60 text-sm text-text-muted">
-                  <tr>
-                    <th className="px-4 py-2">{t('lot.no')}</th>
-                    <th className="px-4 py-2">{t('lot.shade')}</th>
-                    <th className="px-4 py-2">{t('lot.caliber')}</th>
-                    <th className="px-4 py-2">{t('lot.available')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {v.lots.map((x) => (
-                    <tr key={x.id} className="border-t border-border">
-                      <td className="px-4 py-2">{x.lotNo}</td>
-                      <td className="px-4 py-2">{x.shadeCode}</td>
-                      <td className="px-4 py-2">{x.caliber}</td>
-                      <td className="px-4 py-2">{formatNumber(Math.max(0, x.boxes - x.reserved), l)}</td>
+          {p.catalogueSpecs ? (
+            <Section title={t('product.specs')} subtitle={t('product.catalogueSpecs')} className="mt-0">
+              <KeyValue rows={p.catalogueSpecs.map(([k, val]) => [k, val] as [string, string])} />
+            </Section>
+          ) : (
+            <Section title={t('product.specs')} className="mt-0">
+              <KeyValue
+                rows={[
+                  [t('product.spec.size'), v.size],
+                  [t('product.spec.finish'), finishLabel(t, v.finish)],
+                  [t('product.spec.piecesPerBox'), formatNumber(v.piecesPerBox, l)],
+                  [t('product.spec.coverage'), `${formatNumber(v.coveragePerBoxSqft, l)} ${t('units.sqft')}`],
+                  [t('product.spec.weight'), `${formatNumber(v.weightPerBoxKg, l)} kg`],
+                  [t('product.spec.origin'), s.origin],
+                  [t('product.spec.usage'), tx(s.usage, l)],
+                  [t('product.spec.water'), s.waterAbsorption ?? '—'],
+                  [t('product.spec.pei'), s.pei ?? '—'],
+                  [t('product.spec.slip'), s.slipResistance ?? '—'],
+                  [t('product.spec.thickness'), s.thicknessMm ? `${formatNumber(s.thicknessMm, l)} mm` : '—'],
+                  [t('product.spec.sku'), v.sku],
+                ]}
+              />
+            </Section>
+          )}
+          {!p.priceOnRequest && (
+            <Section title={t('product.lotsTitle')} subtitle={t('product.lotsSub')}>
+              <div className="overflow-x-auto rounded-card border border-border">
+                <table className="w-full text-left text-base">
+                  <caption className="sr-only">{t('product.lotsTitle')}</caption>
+                  <thead className="bg-fill-warm/60 text-sm text-text-muted">
+                    <tr>
+                      <th className="px-4 py-2">{t('lot.no')}</th>
+                      <th className="px-4 py-2">{t('lot.shade')}</th>
+                      <th className="px-4 py-2">{t('lot.caliber')}</th>
+                      <th className="px-4 py-2">{t('lot.available')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Section>
+                  </thead>
+                  <tbody>
+                    {v.lots.map((x) => (
+                      <tr key={x.id} className="border-t border-border">
+                        <td className="px-4 py-2">{x.lotNo}</td>
+                        <td className="px-4 py-2">{x.shadeCode}</td>
+                        <td className="px-4 py-2">{x.caliber}</td>
+                        <td className="px-4 py-2">{formatNumber(Math.max(0, x.boxes - x.reserved), l)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Section>
+          )}
           {d.offers.length > 1 && (
             <Section title={t('product.otherSellers')}>
               <ul className="space-y-2">

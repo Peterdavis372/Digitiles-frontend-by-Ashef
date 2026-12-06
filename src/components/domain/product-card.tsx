@@ -1,8 +1,9 @@
 'use client';
+import * as React from 'react';
 import { useTranslations } from 'next-intl';
 import { motion } from 'motion/react';
 import { BadgeCheck, Heart } from 'lucide-react';
-import type { ProductCard as Card } from '@/contracts';
+import type { ProductCard as Card, ProductCardLite } from '@/contracts';
 import { Link, useRouter } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import { useFormat } from '@/hooks/use-format';
@@ -12,8 +13,24 @@ import { useToast } from '@/components/ui/feedback';
 import { TileSwatch } from './tile-swatch';
 import { cn } from '@/lib/utils';
 
+const isCatalogue = (p: Card | ProductCardLite): p is ProductCardLite => p.priceOnRequest === true;
+
 /** Figma 01/02 card: size, brand, name, verified seller + stock note, coverage line, BDT price, কোটেশন চান, save heart. */
-export function ProductCard({ p, layout = 'grid' }: { p: Card; layout?: 'grid' | 'list' }) {
+export function ProductCard({
+  p,
+  layout = 'grid',
+  eager = false,
+}: {
+  p: Card | ProductCardLite;
+  layout?: 'grid' | 'list';
+  /** Load the image immediately (first row); otherwise lazy. */
+  eager?: boolean;
+}) {
+  if (isCatalogue(p)) return <CatalogueCard p={p} eager={eager} />;
+  return <PricedCard p={p} layout={layout} />;
+}
+
+function PricedCard({ p, layout }: { p: Card; layout: 'grid' | 'list' }) {
   const t = useTranslations();
   const f = useFormat();
   const unitKey = `units.${p.unit}` as 'units.box';
@@ -78,6 +95,71 @@ export function ProductCard({ p, layout = 'grid' }: { p: Card; layout?: 'grid' |
     </motion.article>
   );
 }
+
+/**
+ * Catalogue listing card (price on request): real photo in a fixed 4:5 frame with a colour placeholder,
+ * name, collection and one spec line. Full specs live on the detail page.
+ */
+const CatalogueCard = React.memo(function CatalogueCard({
+  p,
+  eager,
+}: {
+  p: ProductCardLite;
+  eager: boolean;
+}) {
+  const t = useTranslations();
+  const f = useFormat();
+  const name = f.tx(p.name);
+  const [broken, setBroken] = React.useState(!p.image);
+  return (
+    <article className="card group relative flex flex-col overflow-hidden" data-testid="product-card">
+      <Link
+        href={`/marketplace/${p.slug}`}
+        className="relative block aspect-[4/5] shrink-0 overflow-hidden"
+        style={{ backgroundColor: p.swatch.base }}
+        aria-label={name}
+      >
+        {broken ? (
+          <span
+            className="absolute inset-0 grid place-items-center bg-fill-subtle text-sm font-semibold text-text-muted"
+            data-testid="image-fallback"
+          >
+            {p.code ?? p.brand}
+          </span>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- static WebP thumbnails; no image optimizer on Workers
+          <img
+            src={p.image!.thumb}
+            width={p.image!.thumbWidth}
+            height={p.image!.thumbHeight}
+            alt={name}
+            loading={eager ? 'eager' : 'lazy'}
+            fetchPriority={eager ? 'high' : 'auto'}
+            decoding="async"
+            onError={() => setBroken(true)}
+            className="size-full object-cover transition-transform duration-150 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          />
+        )}
+      </Link>
+      <SaveHeart product={p} />
+      <div className="flex min-w-0 flex-1 flex-col p-3 md:p-3.5">
+        <h3 className="line-clamp-2 text-base font-semibold">
+          <Link href={`/marketplace/${p.slug}`} className="hover:text-primary">
+            {name}
+          </Link>
+        </h3>
+        {p.collection && <p className="mt-0.5 text-xs font-medium text-primary">{f.tx(p.collection.name)}</p>}
+        {p.specLine && <p className="mt-0.5 truncate text-xs text-text-muted">{f.digits(p.specLine)}</p>}
+        <div className="mt-auto pt-2">
+          <p className="border-t border-border pt-2 text-sm font-semibold text-text">
+            {t('product.priceOnRequest')}
+          </p>
+          <QuoteButton slug={p.slug} productId={p.id} />
+        </div>
+      </div>
+    </article>
+  );
+});
 
 function QuoteButton({ productId }: { slug: string; productId: string }) {
   const t = useTranslations();

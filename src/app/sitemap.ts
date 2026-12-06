@@ -5,6 +5,18 @@ import { contentService } from '@/services/content';
 
 export const revalidate = 3600;
 
+/** Every public product (the API pages at most 100 per request). */
+async function allProducts() {
+  const first = await catalogService.products({ pageSize: 100 });
+  const pages = Math.ceil(first.total / 100);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, i) =>
+      catalogService.products({ pageSize: 100, page: i + 2 }),
+    ),
+  );
+  return { items: [first, ...rest].flatMap((r) => r.items) };
+}
+
 /** Verified-only indexing: the public API only returns published products of approved partners and approved professionals. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const statics = [
@@ -28,7 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/careers',
   ];
   const [products, partners, pros, posts] = await Promise.all([
-    catalogService.products({ pageSize: 200 }).catch(() => null),
+    allProducts().catch(() => null),
     directoryService.partners({}).catch(() => null),
     directoryService.professionals({}).catch(() => null),
     contentService.posts().catch(() => null),

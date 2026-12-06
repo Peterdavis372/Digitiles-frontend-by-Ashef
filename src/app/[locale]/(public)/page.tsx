@@ -33,6 +33,7 @@ import {
 } from '@/components/home/client-bits';
 import { formatMoney, formatNumber, type AppLocale } from '@/domain/format';
 import { districtName } from '@/lib/geo';
+import { ProbityFeatured } from '@/components/probity/featured-section';
 import { tx } from '@/lib/utils';
 
 export const revalidate = 60;
@@ -58,7 +59,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   setRequestLocale(locale);
   const l = locale as AppLocale;
   const t = await getTranslations();
-  const [config, featured, trending, dealers, pros, posts, categories] = await Promise.all([
+  const [config, featured, trending, dealers, pros, posts, categories, probity] = await Promise.all([
     safe(contentService.homepage()),
     safe(catalogService.products({ sort: 'relevance', pageSize: 4 })),
     safe(catalogService.trending()),
@@ -66,6 +67,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     safe(directoryService.professionals({})),
     safe(contentService.posts('guide')),
     safe(catalogService.categories()),
+    safe(catalogService.products({ partner: 'probity', featured: true, pageSize: 8 })),
   ]);
   const sections = (config?.sections ?? []).filter((s) => s.visible).sort((a, b) => a.order - b.order);
   // Figma 01 shows the four named example products first.
@@ -590,9 +592,14 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     ),
   };
 
+  const probityBlock = (
+    <ProbityFeatured key="probity-featured" items={probity?.items ?? []} href="/dealers/probity" />
+  );
   return (
     <div className="container">
-      {sections.length ? sections.map((s) => blocks[s.key] ?? null) : Object.values(blocks)}
+      {(sections.length ? sections.map((s) => s.key) : Object.keys(blocks)).flatMap((k) =>
+        k === 'featured' ? [blocks[k], probityBlock] : [blocks[k] ?? null],
+      )}
       <p className="sr-only">{formatMoney(1650000, l)}</p>
     </div>
   );

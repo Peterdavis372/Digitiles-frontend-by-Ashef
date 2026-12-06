@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
+import type { ProductCardLite } from '@/contracts';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { MapPin } from 'lucide-react';
@@ -8,6 +10,8 @@ import { ProductCard } from '@/components/domain/product-card';
 import { TileSwatch } from '@/components/domain/tile-swatch';
 import { Badge } from '@/components/ui/badge';
 import { ContactReveal } from '@/components/directory/contact-reveal';
+import { PartnerCatalogue } from '@/components/probity/partner-catalogue';
+import { GridSkeleton } from '@/components/domain/states';
 import { districtName } from '@/lib/geo';
 import { formatDate, formatNumber, type AppLocale } from '@/domain/format';
 import { tx } from '@/lib/utils';
@@ -41,10 +45,48 @@ export default async function PartnerPage({ params }: { params: Promise<{ locale
   const d = await load(slug);
   if (!d) notFound();
   const p = d.partner;
+  // Catalogue (price-on-request) listings get the filterable listing; only the fields a card needs are sent.
+  const catalogue: ProductCardLite[] = d.products
+    .filter((x) => x.priceOnRequest)
+    .map((x) => ({
+      id: x.id,
+      slug: x.slug,
+      name: x.name,
+      brand: x.brand,
+      swatch: x.swatch,
+      image: x.image,
+      collection: x.collection,
+      specLine: x.specLine,
+      code: x.code,
+      priceOnRequest: true,
+    }));
+  const priced = d.products.filter((x) => !x.priceOnRequest);
   return (
     <div className="container pb-20 pt-6">
-      <div className="mb-6 h-32 overflow-hidden rounded-card border border-border md:h-44">
-        <TileSwatch swatch={p.swatch} seed={p.id} tileSize={80} />
+      <div className="relative mb-6 h-32 overflow-hidden rounded-card border border-border md:h-44">
+        {p.banner ? (
+          // eslint-disable-next-line @next/next/no-img-element -- static WebP banner; no image optimizer on Workers
+          <img
+            src={p.banner}
+            alt=""
+            width={1600}
+            height={400}
+            fetchPriority="high"
+            className="size-full object-cover"
+          />
+        ) : (
+          <TileSwatch swatch={p.swatch} seed={p.id} tileSize={80} />
+        )}
+        {p.logo && (
+          // eslint-disable-next-line @next/next/no-img-element -- static logo
+          <img
+            src={p.logo}
+            alt={p.name}
+            width={160}
+            height={132}
+            className="absolute left-4 top-1/2 h-20 w-auto -translate-y-1/2 md:h-28"
+          />
+        )}
       </div>
       <PageHeader
         title={
@@ -60,7 +102,9 @@ export default async function PartnerPage({ params }: { params: Promise<{ locale
         subtitle={
           <span className="inline-flex items-center gap-1">
             <MapPin className="size-4" aria-hidden />
-            {p.area}, {districtName(p.district, l)} • {t(`partnerType.${p.type}`)}
+            {[p.area, p.district && districtName(p.district, l), t(`partnerType.${p.type}`)]
+              .filter(Boolean)
+              .join(' • ')}
           </span>
         }
         crumbs={[
@@ -72,10 +116,17 @@ export default async function PartnerPage({ params }: { params: Promise<{ locale
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <p className="text-base leading-relaxed">{tx(p.about, l)}</p>
-          {d.products.length > 0 && (
+          {catalogue.length > 0 && (
+            <Section title={t('probity.products')} className="mt-0" id="products">
+              <Suspense fallback={<GridSkeleton />}>
+                <PartnerCatalogue items={catalogue} />
+              </Suspense>
+            </Section>
+          )}
+          {priced.length > 0 && (
             <Section title={t('storefront.products')} className="mt-0">
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                {d.products.map((x) => (
+                {priced.map((x) => (
                   <ProductCard key={x.id} p={x} />
                 ))}
               </div>
@@ -108,7 +159,10 @@ export default async function PartnerPage({ params }: { params: Promise<{ locale
               rows={[
                 [t('storefront.joined'), formatDate(p.joinedAt, l)],
                 [t('storefront.brands'), p.brands.join(', ') || '—'],
-                [t('storefront.coverage'), p.coverageDistricts.map((x) => districtName(x, l)).join(', ')],
+                [
+                  t('storefront.coverage'),
+                  p.coverageDistricts.map((x) => districtName(x, l)).join(', ') || '—',
+                ],
                 [t('storefront.branches'), formatNumber(p.branches.length, l)],
               ]}
             />
